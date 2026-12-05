@@ -1,0 +1,59 @@
+name: Budowanie aplikacji 
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'GodzinyPracy_źródła.zip'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Pobierz pliki
+        uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Przygotuj Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Rozpakuj projekt
+        run: |
+          mkdir projekt
+          unzip -q GodzinyPracy_źródła.zip -d projekt
+          echo "Zawartość ZIP:"
+          find projekt -maxdepth 3 -type f | head -80
+
+      - name: Zbuduj APK
+        run: |
+          ROOT=$(find projekt -name settings.gradle -o -name settings.gradle.kts | head -1)
+          if [ -z "$ROOT" ]; then
+            ROOT=$(find projekt -name build.gradle -o -name build.gradle.kts | head -1)
+          fi
+          if [ -z "$ROOT" ]; then
+            echo "Nie znaleziono plików projektu Gradle"
+            exit 1
+          fi
+          DIR=$(dirname "$ROOT")
+          cd "$DIR"
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            gradle assembleDebug
+          fi
+
+      - name: Zapisz APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GodzinyPracy-APK
+          path: '**/build/outputs/apk/debug/*.apk'
